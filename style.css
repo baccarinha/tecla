@@ -10,3 +10,7 @@
 @media(max-width:760px){.finger-coach{padding:11px 10px 8px;margin-bottom:12px}.finger-coach-head strong{font-size:10px}.finger-coach-head small{max-width:220px;font-size:8px;line-height:1.4}.next-key-box kbd{min-width:34px;height:34px;font-size:15px}.hands-diagram{width:100%;margin-top:3px}.finger-legend{gap:clamp(7px,3vw,15px);font-size:6px}}
 
 .next-key-box kbd.space-key{min-width:64px;font-size:10px}.finger-shape.is-active.is-shift{fill:#c64d5a;stroke:#a83e4b}.finger-shape.is-shift:not(.is-active){fill:#e8bd64;stroke:#c79a38}
+
+/* Groups for the 30-lesson curriculum */
+.lesson-group{margin-top:23px}.lesson-group-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;padding-bottom:9px;border-bottom:1px solid #eae4df}.lesson-group-heading h2{margin:0;color:#302b28;font-size:16px;letter-spacing:-.4px}.lesson-group-heading p{margin:4px 0 0;color:#958b85;font-size:9px}.lesson-group-heading>span{padding:5px 8px;border-radius:20px;background:#f7eeeb;color:#ad5b5b;font:8px 'DM Mono',monospace;letter-spacing:.5px}.lesson-group:nth-of-type(2) .lesson-group-heading>span{background:#f7f1e4;color:#a47d36}.lesson-group:nth-of-type(3) .lesson-group-heading>span{background:#edf2e9;color:#698457}.lesson-group .lesson-list{gap:7px}
+@media(max-width:760px){.lesson-group{margin-top:20px}.lesson-group-heading h2{font-size:14px}.lesson-group-heading p{font-size:8px}}
