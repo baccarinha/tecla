@@ -15,7 +15,7 @@ service cloud.firestore {
           ])
           && request.resource.data.lessonId is int
           && request.resource.data.lessonId >= 1
-          && request.resource.data.lessonId <= 10
+          && request.resource.data.lessonId <= 30
           && request.resource.data.lessonTitle is string
           && request.resource.data.lessonTitle.size() <= 80
           && request.resource.data.wpm is int
