@@ -38,6 +38,57 @@ let timerId = null;
 let submitting = false;
 let currentPage = "home";
 
+function fingerForCharacter(char) {
+  const key = char.toLocaleLowerCase("pt-BR");
+  if (key === " ") return { finger: "thumbs", hand: "", name: "Polegar", shift: false, note: "Use um dos polegares para a barra de espaço." };
+  const map = [
+    ["left-pinky", "qaz1!"], ["left-ring", "wsx2@"], ["left-middle", "edc3#"],
+    ["left-index", "rtfgvb45$%"], ["right-index", "yuhjnm67&"], ["right-middle", "ik,8*"],
+    ["right-ring", "ol.9("], ["right-pinky", "pç;:0)-_=/?áàâãéêíóôõú"]
+  ];
+  const finger = map.find(([, keys]) => [...keys].includes(key))?.[0] || "right-pinky";
+  const names = {
+    "left-pinky": ["esquerda", "mindinho"], "left-ring": ["esquerda", "anular"],
+    "left-middle": ["esquerda", "médio"], "left-index": ["esquerda", "indicador"],
+    "right-index": ["direita", "indicador"], "right-middle": ["direita", "médio"],
+    "right-ring": ["direita", "anular"], "right-pinky": ["direita", "mindinho"]
+  };
+  const [hand, name] = names[finger];
+  const needsShift = char !== key || "!?@#$%&*()_+:".includes(char);
+  const shiftFinger = finger.startsWith("left-") ? "right-pinky" : "left-pinky";
+  const shiftNote = `Use Shift com o mindinho da mão ${shiftFinger.startsWith("left-") ? "esquerda" : "direita"}.`;
+  const note = /[áàâãéêíóôõú]/i.test(char)
+    ? `Em teclados ABNT2, faça o acento e depois digite a vogal.${needsShift ? ` ${shiftNote}` : ""}`
+    : needsShift ? `${shiftNote} O dedo destacado em amarelo é o que segura Shift.` : `Mão ${hand} · dedo ${name}.`;
+  return { finger, hand, name, shift: needsShift ? shiftFinger : false, note };
+}
+function updateFingerGuide() {
+  if (!activeLesson) return;
+  const target = [...activeLesson.text];
+  const char = target[typed.length];
+  const nextKey = $("#next-key");
+  const instruction = $("#finger-instruction");
+  const detail = $("#finger-detail");
+  document.querySelectorAll(".finger-shape").forEach(shape => shape.classList.remove("is-active", "is-shift"));
+  if (char === undefined) {
+    nextKey.textContent = "✓";
+    instruction.textContent = "Muito bem! Texto concluído.";
+    detail.textContent = "Seu próximo desafio está logo ali.";
+    return;
+  }
+  const guide = fingerForCharacter(char);
+  nextKey.classList.toggle("space-key", char === " ");
+  nextKey.textContent = char === " " ? "ESPAÇO" : char.toLocaleUpperCase("pt-BR");
+  instruction.textContent = guide.finger === "thumbs" ? guide.name : `${guide.name} da mão ${guide.hand}`;
+  detail.textContent = guide.note;
+  if (guide.finger === "thumbs") {
+    document.querySelectorAll('[data-finger$="thumb"]').forEach(shape => shape.classList.add("is-active"));
+  } else {
+    document.querySelector(`[data-finger="${guide.finger}"]`)?.classList.add("is-active");
+  }
+  if (guide.shift) document.querySelector(`[data-finger="${guide.shift}"]`)?.classList.add("is-shift");
+}
+
 function safe(value = "") {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
@@ -183,6 +234,7 @@ function startLesson(id) {
     span.className = index === 0 ? "char-current" : "char-pending"; span.dataset.index = String(index);
     $("#prompt-text").appendChild(span);
   });
+  updateFingerGuide();
   $("#typing-input").value = "";
   $("#typing-input").disabled = false;
   $("#result-panel").classList.add("hidden");
@@ -204,6 +256,7 @@ $("#typing-input").addEventListener("input", (event) => {
   event.currentTarget.value = typed;
   if (!startedAt && typed.length) { startedAt = Date.now(); timerId = window.setInterval(updateMetrics, 500); }
   updateMetrics();
+  updateFingerGuide();
   [...$("#prompt-text").children].forEach((span, index) => {
     span.className = index < typed.length ? (typed[index] === [...activeLesson.text][index] ? "char-correct" : "char-wrong") : index === typed.length ? "char-current" : "char-pending";
   });
