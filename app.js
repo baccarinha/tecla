@@ -1,0 +1,260 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  updateProfile, sendPasswordResetEmail, signOut
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import {
+  getFirestore, collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = (selector) => document.querySelector(selector);
+const authView = $("#auth-view");
+const appView = $("#app-view");
+const practiceView = $("#practice-view");
+const pageContent = $("#page-content");
+const toast = $("#toast");
+const lessons = [
+  { id: 1, title: "A fileira inicial", subtitle: "Comece com ASDFG e HJKLÇ, onde os dedos descansam", level: "Iniciante", duration: "1 min", text: "asdfg hjklç asdfg hjklç hjklç asdfg." },
+  { id: 2, title: "Dedos em movimento", subtitle: "Alterne as mãos sem sair da fileira inicial", level: "Iniciante", duration: "1 min", text: "fdsa çlkj asdfg hjklç gfdsa jhklç." },
+  { id: 3, title: "A fileira de cima", subtitle: "Explore QWERTY e as teclas ao alcance dos dedos", level: "Iniciante", duration: "2 min", text: "qwert yuiop qwert yuiop poiuy trewq." },
+  { id: 4, title: "De cima até a base", subtitle: "Combine as duas fileiras que você já conhece", level: "Básico", duration: "2 min", text: "qwe asd zxc rty fgh vbn uio jkl mçp." },
+  { id: 5, title: "A fileira de baixo", subtitle: "Conheça Z, X, C, V, B, N e M", level: "Básico", duration: "2 min", text: "zxcvb nm,.; zxcvb nm,.; bvcxz ;.,mn." },
+  { id: 6, title: "Passeio pelo teclado", subtitle: "Alcance teclas de diferentes fileiras", level: "Básico", duration: "2 min", text: "qaz wsx edc rfv tgb yhn ujm ik, ol. pç;." },
+  { id: 7, title: "Números e símbolos", subtitle: "Inclua a fileira dos números na sua prática", level: "Intermediário", duration: "2 min", text: "12345 67890 2026 31415 9876 54321." },
+  { id: 8, title: "Acentos e pontuação", subtitle: "Digite palavras e sinais comuns em português", level: "Intermediário", duration: "2 min", text: "ação, café, manhã; você já pratica? Ótimo!" },
+  { id: 9, title: "Frases no seu ritmo", subtitle: "Use todas as fileiras em uma frase completa", level: "Avançado", duration: "3 min", text: "Com prática diária, meus dedos encontram cada tecla sem que eu precise olhar para o teclado." },
+  { id: 10, title: "Desafio final", subtitle: "Um texto completo para celebrar sua evolução", level: "Desafio", duration: "3 min", text: "Cada tecla tem seu lugar. Comecei com asdfg e hjklç, explorei o teclado inteiro e agora escrevo com mais ritmo, precisão e confiança!" },
+];
+let currentUser = null;
+let attempts = [];
+let activeLesson = null;
+let typed = "";
+let startedAt = 0;
+let timerId = null;
+let submitting = false;
+let currentPage = "home";
+
+function safe(value = "") {
+  return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+function showToast(message, type = "") {
+  toast.textContent = message;
+  toast.className = `toast show ${type}`;
+  window.clearTimeout(showToast.timeout);
+  showToast.timeout = window.setTimeout(() => { toast.className = "toast"; }, 4200);
+}
+function setAuthMessage(message, success = false) {
+  const el = $("#auth-message"); el.textContent = message; el.className = `message${success ? " success" : ""}`;
+}
+function authError(error) {
+  const codes = {
+    "auth/invalid-credential": "E-mail ou senha incorretos.",
+    "auth/invalid-email": "Confira o formato do e-mail.",
+    "auth/email-already-in-use": "Já existe uma conta com este e-mail. Tente entrar.",
+    "auth/weak-password": "Escolha uma senha com pelo menos 6 caracteres.",
+    "auth/too-many-requests": "Muitas tentativas. Aguarde um pouco e tente novamente.",
+    "auth/network-request-failed": "Sem conexão. Confira a internet e tente outra vez.",
+    "auth/user-not-found": "Não encontramos uma conta com este e-mail.",
+    "auth/wrong-password": "Senha incorreta. Tente novamente.",
+    "permission-denied": "O Firestore recusou o acesso. Confira as regras de segurança no Firebase Console."
+  };
+  return codes[error?.code] || (error?.message?.includes("auth/") ? "Não foi possível entrar. Confira o provedor e os dados do Firebase." : "Ocorreu um erro. Tente novamente.");
+}
+function useAuthTab(tab) {
+  document.querySelectorAll("[data-auth-tab]").forEach(button => button.classList.toggle("active", button.dataset.authTab === tab));
+  $("#login-form").classList.toggle("hidden", tab !== "login");
+  $("#register-form").classList.toggle("hidden", tab !== "register");
+  setAuthMessage("");
+}
+
+document.querySelectorAll("[data-auth-tab]").forEach(button => button.addEventListener("click", () => useAuthTab(button.dataset.authTab)));
+$("#login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!isFirebaseConfigured) return setAuthMessage("Antes de entrar, adicione os dados do seu app Firebase em firebase-config.js.");
+  const form = new FormData(event.currentTarget);
+  try { await signInWithEmailAndPassword(auth, form.get("email"), form.get("password")); setAuthMessage(""); }
+  catch (error) { setAuthMessage(authError(error)); }
+});
+$("#register-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!isFirebaseConfigured) return setAuthMessage("Antes de criar a conta, adicione os dados do seu app Firebase em firebase-config.js.");
+  const form = new FormData(event.currentTarget);
+  try {
+    const credential = await createUserWithEmailAndPassword(auth, form.get("email"), form.get("password"));
+    await updateProfile(credential.user, { displayName: String(form.get("name")).trim() });
+  } catch (error) { setAuthMessage(authError(error)); }
+});
+$("#forgot-password").addEventListener("click", async () => {
+  if (!isFirebaseConfigured) return setAuthMessage("Configure firebase-config.js antes de usar a recuperação de senha.");
+  const email = $("#login-email").value.trim();
+  if (!email) return setAuthMessage("Digite seu e-mail acima para receber o link de recuperação.");
+  try { await sendPasswordResetEmail(auth, email); setAuthMessage("Enviamos um link de recuperação para seu e-mail.", true); }
+  catch (error) { setAuthMessage(authError(error)); }
+});
+$("#logout-button").addEventListener("click", () => signOut(auth).catch(error => showToast(authError(error), "error")));
+
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user;
+  if (!user) {
+    appView.classList.add("hidden"); practiceView.classList.add("hidden"); authView.classList.remove("hidden");
+    if (!isFirebaseConfigured) setAuthMessage("Para ativar o login, preencha firebase-config.js e habilite E-mail/senha no Firebase Console.");
+    return;
+  }
+  authView.classList.add("hidden"); practiceView.classList.add("hidden"); appView.classList.remove("hidden");
+  const name = user.displayName || user.email?.split("@")[0] || "Aluno";
+  $("#profile-name").textContent = name;
+  $("#profile-avatar").textContent = name.slice(0, 1).toLocaleUpperCase("pt-BR");
+  $("#today-date").textContent = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  await loadAttempts();
+  renderPage(currentPage);
+});
+
+async function loadAttempts() {
+  if (!currentUser) return;
+  try {
+    const ref = collection(db, "students", currentUser.uid, "attempts");
+    const snapshot = await getDocs(query(ref, orderBy("date", "desc"), limit(100)));
+    attempts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), date: doc.data().date?.toDate?.().toISOString() || new Date().toISOString() }));
+  } catch (error) { showToast(authError(error), "error"); attempts = []; }
+}
+const completedCount = () => new Set(attempts.map(item => item.lessonId)).size;
+const totalPoints = () => attempts.reduce((sum, item) => sum + (Number(item.score) || 0), 0);
+const bestWpm = () => attempts.length ? Math.max(...attempts.map(item => Number(item.wpm) || 0)) : 0;
+const averageAccuracy = () => attempts.length ? Math.round(attempts.reduce((sum, item) => sum + (Number(item.accuracy) || 0), 0) / attempts.length) : 0;
+const nextLesson = () => lessons.find(lesson => !attempts.some(item => item.lessonId === lesson.id)) || lessons[0];
+function renderPage(page) {
+  currentPage = page;
+  document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.page === page));
+  $("#page-title").textContent = page === "home" ? "Visão geral" : page === "lessons" ? "Lições" : "Meu progresso";
+  pageContent.innerHTML = page === "lessons" ? renderLessons() : page === "progress" ? renderProgress() : renderHome();
+  pageContent.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", () => handleAction(button.dataset.action, button.dataset.id)));
+}
+function renderHome() {
+  const next = nextLesson();
+  const recent = attempts.slice(0, 3);
+  const stats = `<div class="stats-grid">${stat("⌁", "rose", bestWpm(), "PPM", "melhor velocidade", Math.min(bestWpm() * 2, 100))}${stat("◎", "yellow", averageAccuracy(), "%", "precisão média", averageAccuracy())}${stat("✦", "green", totalPoints(), "pts", "pontos conquistados", Math.min(totalPoints(), 100))}${stat("⌨", "blue", completedCount(), `/ ${lessons.length}`, "lições concluídas", completedCount() / lessons.length * 100)}</div>`;
+  const activity = recent.length ? `<div class="recent-list">${recent.map(item => `<article class="recent-item"><span class="recent-check">✓</span><div class="recent-info"><b>${safe(item.lessonTitle)}</b><small>${formatDate(item.date)} · ${item.accuracy}% precisão</small></div><span class="recent-ppm">${item.wpm}<small> PPM</small></span></article>`).join("")}</div>` : `<div class="empty-state"><span>⌨</span><b>Sua história começa com uma tecla.</b><p>Complete sua primeira lição para acompanhar seus resultados.</p><button data-action="start" data-id="1">Começar agora →</button></div>`;
+  return `<div class="greeting-row"><div><span class="eyebrow">SEU ESPAÇO, SEU RITMO</span><h1>Oi, ${safe(currentUser?.displayName || currentUser?.email?.split("@")[0] || "estudante")}.</h1><p>Que tal praticar um pouquinho hoje?</p></div><div class="streak-pill"><b>✦</b> ${attempts.length ? "Você está em movimento" : "Toda jornada começa"}</div></div><section class="hero-card"><div class="hero-copy"><span class="hero-kicker">✳ &nbsp;SUA PRÓXIMA LIÇÃO</span><h2>${completedCount() >= lessons.length ? "Quer mais um desafio?" : safe(next.title)}</h2><p>${completedCount() >= lessons.length ? "Revise uma lição e tente bater seu recorde." : safe(next.subtitle)}</p><button class="hero-button" data-action="start" data-id="${next.id}">▶ &nbsp;Começar a praticar &nbsp;→</button></div><div class="hero-art" aria-hidden="true"><div class="hero-orbit"></div><div class="hero-orbit two"></div><div class="hero-key">⌨</div><span class="hero-star">✳</span></div><div class="hero-foot"><span>LIÇÃO ${String(next.id).padStart(2, "0")} · ${safe(next.level.toUpperCase())}</span><span>${next.duration} · ${completedCount()}/${lessons.length} lições</span></div></section><div class="section-heading"><div><h2>Seu progresso</h2><p>Olha só o que você já conquistou.</p></div><button class="link-button" data-action="page" data-id="progress">Ver detalhes →</button></div>${stats}<div class="bottom-grid"><section class="panel"><div class="panel-head"><div><h3>Seu ritmo nesta semana</h3><p>Práticas concluídas por dia</p></div></div>${renderWeekChart()}<div class="chart-foot"><span>● &nbsp;Práticas realizadas</span><span>${attempts.length} no total</span></div></section><section class="panel"><div class="panel-head"><div><h3>Atividade recente</h3><p>Suas últimas práticas</p></div><button class="link-button" data-action="page" data-id="progress">→</button></div>${activity}</section></div>`;
+}
+function stat(icon, color, number, unit, caption, percent) { return `<article class="stat-card"><span class="stat-icon ${color}">${icon}</span><div class="stat-number">${number}<small>${unit}</small></div><div class="stat-caption">${caption}</div><div class="stat-bar ${color}"><span style="width:${Math.max(0, Math.min(Number(percent) || 0, 100))}%"></span></div></article>`; }
+function renderLessons() {
+  return `<div class="subpage-intro"><span class="eyebrow">PASSO A PASSO</span><h1>De tecla em tecla.</h1><p>De ASDFG HJKLÇ até frases completas: pratique no seu ritmo.</p></div><div class="course-banner"><span class="course-symbol">⌨</span><div class="course-copy"><b>${completedCount()} de ${lessons.length} lições concluídas</b><small>Continue praticando para completar sua jornada.</small></div><div class="course-track"><i style="width:${completedCount() / lessons.length * 100}%"></i></div></div><div class="lesson-list">${lessons.map(lesson => { const done = attempts.some(item => item.lessonId === lesson.id); return `<article class="lesson-card ${done ? "complete" : ""}"><span class="lesson-number">${done ? "✓" : String(lesson.id).padStart(2, "0")}</span><div class="lesson-copy"><h3>${safe(lesson.title)} <span class="level-tag">${safe(lesson.level)}</span></h3><p>${safe(lesson.subtitle)}</p><span class="lesson-meta">◷ ${safe(lesson.duration)} · exercício de digitação</span></div><button class="lesson-action" data-action="start" data-id="${lesson.id}">${done ? "↻ Repetir" : "Praticar →"}</button></article>`; }).join("")}</div>`;
+}
+function renderProgress() {
+  const history = attempts.length ? `<div class="history-list"><div class="history-row history-head"><span>LIÇÃO</span><span>DATA</span><span>VELOCIDADE</span><span>PONTOS</span></div>${attempts.map(item => `<div class="history-row"><span class="history-title">${safe(item.lessonTitle)}</span><span>${formatDate(item.date)}</span><span>${item.wpm} PPM</span><span class="history-points">+${item.score}</span></div>`).join("")}</div>` : `<div class="empty-state"><span>✦</span><b>Sua evolução começa aqui.</b><p>Complete uma lição para guardar seu primeiro resultado.</p><button data-action="start" data-id="1">Fazer minha primeira lição →</button></div>`;
+  return `<div class="subpage-intro"><span class="eyebrow">CADA TECLA CONTA</span><h1>Olha só sua evolução.</h1><p>Pequenas conquistas, prática após prática.</p></div><div class="stats-grid progress-stats">${stat("⌁", "rose", bestWpm(), "PPM", "melhor velocidade", Math.min(bestWpm() * 2, 100))}${stat("◎", "yellow", averageAccuracy(), "%", "precisão média", averageAccuracy())}${stat("✦", "green", totalPoints(), "pts", "pontos conquistados", Math.min(totalPoints(), 100))}${stat("⌨", "blue", attempts.length, "x", "práticas concluídas", Math.min(attempts.length * 10, 100))}</div><section class="panel"><div class="panel-head"><div><h3>Seu ritmo nesta semana</h3><p>Uma prática de cada vez, dia após dia.</p></div></div>${renderWeekChart()}</section><section class="panel" style="margin-top:12px"><div class="panel-head"><div><h3>Seu histórico</h3><p>Cada prática deixa você um pouquinho mais perto.</p></div></div>${history}</section>`;
+}
+function renderWeekChart() {
+  const labels = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
+  const counts = labels.map((_, index) => {
+    const date = new Date(); date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + index);
+    return attempts.filter(item => new Date(item.date).toDateString() === date.toDateString()).length;
+  });
+  const max = Math.max(3, ...counts);
+  const todayIndex = (new Date().getDay() + 6) % 7;
+  return `<div class="week-chart">${labels.map((label, i) => `<div class="chart-day ${i === todayIndex ? "today" : ""}"><span class="chart-value">${counts[i] || ""}</span><div class="chart-column"><i style="height:${counts[i] ? Math.max(counts[i] / max * 100, 5) : 5}%"></i></div><span class="chart-label">${label}</span></div>`).join("")}</div>`;
+}
+function formatDate(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? "Hoje" : new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).format(date);
+}
+function handleAction(action, id) {
+  if (action === "start") startLesson(Number(id));
+  if (action === "page") renderPage(id);
+}
+document.querySelectorAll(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => renderPage(button.dataset.page)));
+$("#menu-button").addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#mobile-backdrop").classList.remove("hidden"); });
+$("#mobile-backdrop").addEventListener("click", () => { $("#sidebar").classList.remove("open"); $("#mobile-backdrop").classList.add("hidden"); });
+
+function startLesson(id) {
+  activeLesson = lessons.find(item => item.id === id) || lessons[0];
+  typed = ""; startedAt = 0; submitting = false;
+  $("#practice-title").textContent = activeLesson.title;
+  $("#practice-crumb-title").textContent = activeLesson.title;
+  $("#practice-subtitle").textContent = activeLesson.subtitle;
+  $("#practice-level").innerHTML = `<i></i> LIÇÃO ${String(activeLesson.id).padStart(2, "0")} · ${safe(activeLesson.level.toUpperCase())}`;
+  $("#prompt-text").innerHTML = "";
+  [...activeLesson.text].forEach((char, index) => {
+    const span = document.createElement("span"); span.textContent = char;
+    span.className = index === 0 ? "char-current" : "char-pending"; span.dataset.index = String(index);
+    $("#prompt-text").appendChild(span);
+  });
+  $("#typing-input").value = "";
+  $("#typing-input").disabled = false;
+  $("#result-panel").classList.add("hidden");
+  $("#finish-lesson").classList.remove("hidden");
+  $("#finish-lesson").disabled = true;
+  $("#practice-percent").textContent = "0%";
+  $("#practice-progress").style.width = "0%";
+  $("#char-count").textContent = `0 / ${[...activeLesson.text].length} caracteres`;
+  $("#live-wpm").innerHTML = '0 <i>PPM</i>';
+  $("#live-accuracy").innerHTML = '100 <i>%</i>';
+  $("#live-time").textContent = "0:00";
+  practiceView.classList.remove("hidden");
+  window.clearInterval(timerId);
+  $("#typing-input").focus();
+}
+$("#typing-input").addEventListener("input", (event) => {
+  if (!activeLesson || submitting) return;
+  typed = [...event.currentTarget.value].slice(0, [...activeLesson.text].length).join("");
+  event.currentTarget.value = typed;
+  if (!startedAt && typed.length) { startedAt = Date.now(); timerId = window.setInterval(updateMetrics, 500); }
+  updateMetrics();
+  [...$("#prompt-text").children].forEach((span, index) => {
+    span.className = index < typed.length ? (typed[index] === [...activeLesson.text][index] ? "char-correct" : "char-wrong") : index === typed.length ? "char-current" : "char-pending";
+  });
+  if (typed.length >= [...activeLesson.text].length) saveAttempt();
+});
+function getMetrics() {
+  const target = [...(activeLesson?.text || "")];
+  const entered = [...typed];
+  const correct = entered.filter((char, index) => char === target[index]).length;
+  const elapsed = startedAt ? Math.max(1, Math.round((Date.now() - startedAt) / 1000)) : 0;
+  const accuracy = entered.length ? Math.round(correct / entered.length * 100) : 100;
+  const wpm = elapsed ? Math.round((correct / 5) / (elapsed / 60)) : 0;
+  const score = Math.round((correct / 5) * accuracy / 100 * 10);
+  return { correct, elapsed, accuracy, wpm, score, percent: target.length ? Math.round(entered.length / target.length * 100) : 0 };
+}
+function updateMetrics() {
+  const metrics = getMetrics();
+  $("#practice-percent").textContent = `${metrics.percent}%`;
+  $("#practice-progress").style.width = `${metrics.percent}%`;
+  $("#char-count").textContent = `${typed.length} / ${[...(activeLesson?.text || "")].length} caracteres`;
+  $("#live-wpm").innerHTML = `${metrics.wpm} <i>PPM</i>`;
+  $("#live-accuracy").innerHTML = `${metrics.accuracy} <i>%</i>`;
+  $("#live-time").textContent = `${Math.floor(metrics.elapsed / 60)}:${String(metrics.elapsed % 60).padStart(2, "0")}`;
+  $("#finish-lesson").disabled = typed.length !== [...(activeLesson?.text || "")].length;
+}
+async function saveAttempt() {
+  if (!currentUser || !activeLesson || submitting || typed.length !== [...activeLesson.text].length) return;
+  submitting = true;
+  window.clearInterval(timerId);
+  $("#typing-input").disabled = true;
+  $("#finish-lesson").disabled = true;
+  const metrics = getMetrics();
+  const attempt = { lessonId: activeLesson.id, lessonTitle: activeLesson.title, wpm: metrics.wpm, accuracy: metrics.accuracy, score: metrics.score, elapsedSeconds: metrics.elapsed, date: serverTimestamp() };
+  try {
+    await addDoc(collection(db, "students", currentUser.uid, "attempts"), attempt);
+    attempts.unshift({ ...attempt, date: new Date().toISOString() });
+    showResult(metrics, true);
+    renderPage(currentPage);
+  } catch (error) {
+    $("#typing-input").disabled = false; $("#finish-lesson").disabled = typed.length !== [...activeLesson.text].length; submitting = false;
+    showToast(authError(error), "error");
+  }
+}
+function showResult(metrics, saved) {
+  const panel = $("#result-panel");
+  panel.innerHTML = `<h2>✳ &nbsp;Lição concluída!</h2><div class="result-metrics"><span><b>${metrics.score}</b>pontos</span><span><b>${metrics.wpm}</b>PPM</span><span><b>${metrics.accuracy}</b>% precisão</span></div><p>${saved ? "Resultado salvo na sua conta." : "Seu resultado será salvo assim que conectar."}</p><button type="button" class="primary-button" id="next-lesson">Próxima lição →</button>`;
+  panel.classList.remove("hidden"); $("#finish-lesson").classList.add("hidden");
+  $("#next-lesson").addEventListener("click", () => { const next = lessons.find(item => item.id === activeLesson.id + 1); practiceView.classList.add("hidden"); renderPage("lessons"); if (next) startLesson(next.id); });
+  showToast("Lição concluída! Seu resultado foi salvo.", "success");
+}
+$("#finish-lesson").addEventListener("click", saveAttempt);
+$("#restart-lesson").addEventListener("click", () => { if (activeLesson) startLesson(activeLesson.id); });
+function closePractice() { window.clearInterval(timerId); practiceView.classList.add("hidden"); renderPage(currentPage); }
+document.querySelectorAll("[data-close-practice]").forEach(button => button.addEventListener("click", closePractice));
