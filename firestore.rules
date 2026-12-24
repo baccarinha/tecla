@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /students/{studentId}/attempts/{attemptId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == studentId;
+      }
+
+      function validAttempt() {
+        return request.resource.data.keys().hasOnly([
+            'lessonId', 'lessonTitle', 'wpm', 'accuracy', 'score', 'elapsedSeconds', 'date'
+          ])
+          && request.resource.data.keys().hasAll([
+            'lessonId', 'lessonTitle', 'wpm', 'accuracy', 'score', 'elapsedSeconds', 'date'
+          ])
+          && request.resource.data.lessonId is int
+          && request.resource.data.lessonId >= 1
+          && request.resource.data.lessonId <= 10
+          && request.resource.data.lessonTitle is string
+          && request.resource.data.lessonTitle.size() <= 80
+          && request.resource.data.wpm is int
+          && request.resource.data.wpm >= 0
+          && request.resource.data.wpm <= 1000
+          && request.resource.data.accuracy is int
+          && request.resource.data.accuracy >= 0
+          && request.resource.data.accuracy <= 100
+          && request.resource.data.score is int
+          && request.resource.data.score >= 0
+          && request.resource.data.score <= 10000
+          && request.resource.data.elapsedSeconds is int
+          && request.resource.data.elapsedSeconds >= 0
+          && request.resource.data.elapsedSeconds <= 3600
+          && request.resource.data.date == request.time;
+      }
+
+      allow get, list: if isOwner();
+      allow create: if isOwner() && validAttempt();
+      allow update, delete: if false;
+    }
+
+    // Acesso negado a todos os outros caminhos.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
