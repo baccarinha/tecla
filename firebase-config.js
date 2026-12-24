@@ -2,12 +2,12 @@
 // Esta configuração do cliente é pública por natureza. Nunca coloque aqui uma chave privada,
 // uma chave de conta de serviço ou credenciais administrativas.
 export const firebaseConfig = {
-  apiKey: "COLE_SUA_API_KEY",
-  authDomain: "SEU_PROJECT_ID.firebaseapp.com",
-  projectId: "SEU_PROJECT_ID",
-  storageBucket: "SEU_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "SEU_MESSAGING_SENDER_ID",
-  appId: "SEU_APP_ID"
+  apiKey: "AIzaSyApcQ764V2ZVnD1_qYxemcRsm61Ha0XdDw",
+  authDomain: "tecla-1639a.firebaseapp.com",
+  projectId: "tecla-1639a",
+  storageBucket: "tecla-1639a.firebasestorage.app",
+  messagingSenderId: "G-JH88ET5ZRD",
+  appId: "1:525624584491:web:106d2ff9f4c81b3ff23d6e"
 };
 
 export const isFirebaseConfigured = Object.values(firebaseConfig).every(
