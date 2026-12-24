@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8f5">
+  <meta name="description" content="Treine digitação no seu ritmo. Dez lições progressivas com velocidade, precisão e progresso salvos no seu perfil.">
+  <title>Tecla — Escola de Digitação</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <section id="auth-view" class="auth-page">
+    <header class="auth-header"><a class="brand" href="#"><span class="brand-key">t<span>.</span></span><span>tecla</span></a><span class="top-note">UM ESPAÇO PARA EVOLUIR</span></header>
+    <main class="auth-main">
+      <section class="auth-copy">
+        <span class="eyebrow"><i></i> APRENDER NO SEU RITMO</span>
+        <h1>Mais leveza<br>em <em>cada tecla.</em></h1>
+        <p>Um pouquinho de prática por dia pode transformar a forma como você escreve. Encontre seu ritmo e acompanhe cada conquista.</p>
+        <div class="auth-card">
+          <div class="auth-tabs" role="tablist"><button type="button" class="auth-tab active" data-auth-tab="login">Entrar</button><button type="button" class="auth-tab" data-auth-tab="register">Criar conta</button></div>
+          <form id="login-form" class="auth-form">
+            <label for="login-email">E-mail</label><input id="login-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required>
+            <label for="login-password">Senha</label><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Sua senha" minlength="6" required>
+            <button class="primary-button auth-submit" type="submit">Entrar para praticar <span>→</span></button>
+            <button type="button" id="forgot-password" class="forgot-link">Esqueci minha senha</button>
+          </form>
+          <form id="register-form" class="auth-form hidden">
+            <label for="register-name">Seu nome</label><input id="register-name" name="name" type="text" autocomplete="name" placeholder="Como podemos chamar você?" maxlength="80" required>
+            <label for="register-email">E-mail</label><input id="register-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required>
+            <label for="register-password">Crie uma senha</label><input id="register-password" name="password" type="password" autocomplete="new-password" placeholder="Pelo menos 6 caracteres" minlength="6" required>
+            <button class="primary-button auth-submit" type="submit">Criar minha conta <span>→</span></button>
+          </form>
+          <p id="auth-message" class="message" role="status" aria-live="polite"></p>
+        </div>
+        <span class="auth-note">Seu progresso acompanha sua conta.</span>
+      </section>
+      <aside class="auth-art" aria-hidden="true"><div class="paper"><div class="paper-title">UM DIA DE CADA VEZ <span>✳</span></div><div class="paper-words"><span>asdfg hjklç</span><span>o ritmo nasce</span><span>de cada tecla.</span></div><div class="paper-blink"></div><div class="key-row"><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd><kbd>T</kbd><kbd>Y</kbd><kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd></div><div class="paper-caption"><span>LIÇÃO Nº 01</span><span>● ● ● ○ ○</span></div></div><div class="art-badge">✦ &nbsp;Seu ritmo, suas conquistas</div></aside>
+    </main>
+    <footer class="auth-footer"><span>tecla. <i>Aprender também é encontrar seu ritmo.</i></span><span>Instrutora Jéssica Thais Baccaro</span></footer>
+  </section>
+
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand sidebar-brand" href="#" data-page="home"><span class="brand-key">t<span>.</span></span><span>tecla</span></a>
+      <div class="nav-label">SEU ESPAÇO</div>
+      <nav class="main-nav" aria-label="Navegação principal">
+        <button class="nav-item active" data-page="home"><span>◫</span>Visão geral</button>
+        <button class="nav-item" data-page="lessons"><span>⌨</span>Lições <small>10</small></button>
+        <button class="nav-item" data-page="progress"><span>♜</span>Meu progresso</button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-tip"><span class="tip-star">✳</span><strong>Pequenos passos,<br>grandes conquistas.</strong><p>5 minutinhos por dia já fazem diferença.</p></div>
+      <div class="profile"><div id="profile-avatar" class="avatar">T</div><div class="profile-copy"><strong id="profile-name">Aluno</strong><small>Aluno(a)</small></div><button id="logout-button" class="logout-button" type="button" aria-label="Sair da conta" title="Sair">↪</button></div>
+    </aside>
+    <div id="mobile-backdrop" class="mobile-backdrop hidden"></div>
+    <main class="main-area">
+      <header class="topbar"><button id="menu-button" class="menu-button" type="button" aria-label="Abrir menu">☰</button><div><span class="crumb-mark">⌨</span><span class="topbar-crumb">Seu espaço de prática</span><span class="crumb-separator">›</span><strong id="page-title">Visão geral</strong></div><time id="today-date"></time></header>
+      <div id="page-content" class="page-content"></div>
+      <footer class="app-footer"><span>tecla. <i>Aprender também é encontrar seu ritmo.</i></span><span>Instrutora Jéssica Thais Baccaro</span></footer>
+    </main>
+  </div>
+
+  <div id="practice-view" class="practice-page hidden" role="dialog" aria-modal="true" aria-labelledby="practice-title">
+    <header class="practice-top"><a class="brand" href="#" data-close-practice><span class="brand-key">t<span>.</span></span><span>tecla</span></a><div class="practice-crumb"><button type="button" data-close-practice>Lições</button><span>›</span><strong id="practice-crumb-title">Lição</strong></div><button class="close-practice" type="button" data-close-practice aria-label="Fechar lição">×</button></header>
+    <main class="practice-wrap"><div class="practice-heading"><span id="practice-level" class="eyebrow"><i></i> LIÇÃO 01</span><h1 id="practice-title">Prática de digitação</h1><p id="practice-subtitle"></p></div>
+      <div class="practice-progress-label"><span>Uma tecla de cada vez</span><strong id="practice-percent">0%</strong></div><div class="progress-track"><span id="practice-progress"></span></div>
+      <section class="typing-card"><div class="typing-card-head"><span><i></i> PRÁTICA EM ANDAMENTO</span><small>O texto fica aqui. Você digita abaixo.</small></div><div id="prompt-text" class="prompt-text"></div><textarea id="typing-input" class="typing-input" rows="2" aria-label="Digite o texto da lição" placeholder="Comece a digitar aqui…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><div class="typing-foot"><span>⌁ Clique na área para digitar</span><span id="char-count">0 caracteres</span></div></section>
+      <div class="live-stats"><article><span class="stat-icon rose">⌁</span><div><small>VELOCIDADE</small><strong id="live-wpm">0 <i>PPM</i></strong></div></article><article><span class="stat-icon yellow">◎</span><div><small>PRECISÃO</small><strong id="live-accuracy">100 <i>%</i></strong></div></article><article><span class="stat-icon green">◷</span><div><small>TEMPO</small><strong id="live-time">0:00</strong></div></article></div>
+      <div class="practice-actions"><button type="button" id="restart-lesson" class="text-button">↻ Recomeçar</button><button type="button" id="finish-lesson" class="primary-button" disabled>Finalizar lição&nbsp; ✓</button></div>
+      <section id="result-panel" class="result-panel hidden"></section>
+    </main><footer class="practice-footer">Instrutora Jéssica Thais Baccaro</footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
